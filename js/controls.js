@@ -96,6 +96,20 @@ export function initControls() {
     setSliderInputs(defaultSliderValues());
     setState({ customCosts: null });
   });
+
+  // ---- Break-even y-axis option ----
+  $("toggle-independent-y").addEventListener("change", (e) => setState({ independentY: e.target.checked }));
+
+  // ---- Copy link: the URL already holds the current view (see url.js) ----
+  $("copy-link").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      $("copy-status").textContent = "Link copied!";
+    } catch {
+      $("copy-status").textContent = "Couldn't copy. Use the address bar instead.";
+    }
+    setTimeout(() => ($("copy-status").textContent = ""), 2500);
+  });
 }
 
 /** Read all sliders and store them as the user's own costs. */
@@ -114,8 +128,21 @@ function setSliderInputs(values) {
   }
 }
 
-/** Keep the controls in sync with the state (e.g. when a chart click selects a major). */
+/**
+ * Keep the controls in sync with the state, e.g. when a chart click selects a major,
+ * a takeaway button changes the filters, or the page opens from a shared link.
+ */
 export function updateControls(s) {
+  $("filter-tier").value = s.filters.tier;
+  $("filter-region").value = s.filters.region;
+  $("filter-internship").value = s.filters.internship;
+  $("toggle-hidden").checked = s.hiddenOn;
+  $("toggle-independent-y").checked = s.independentY;
+
+  // Don't overwrite a box the user is typing in.
+  const typing = document.activeElement && document.activeElement.closest("#sliders");
+  if (!typing) setSliderInputs(s.customCosts || defaultSliderValues());
+
   const label = s.selectedMajor || (s.selectedCategory ? `${s.selectedCategory} (all majors)` : "");
   $("selection-chip").hidden = !label;
   $("selection-name").textContent = label;

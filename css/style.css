@@ -125,6 +125,34 @@ kbd {
 }
 .cost-mode { font-size: 0.82rem; color: var(--muted); }
 
+/* ---- Key takeaways ---- */
+.takeaways { background: var(--navy); padding: 4px 32px 22px; }
+.takeaways h2 { color: #fff; font-size: 1rem; margin: 0 0 10px; }
+.takeaways h2 span { color: #AEB6C8; font-weight: 400; font-size: 0.8rem; margin-left: 6px; }
+.takeaway-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.takeaway {
+  background: #1F2E52; color: #E6E9F0; border-radius: 8px; padding: 12px 14px;
+  border-left: 4px solid var(--gold); display: flex; flex-direction: column;
+}
+.takeaway h3 { margin: 0 0 4px; font-size: 0.95rem; color: #fff; }
+.takeaway p { margin: 0 0 10px; font-size: 0.84rem; flex: 1; }
+.takeaway button {
+  align-self: flex-start; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  background: var(--gold); color: var(--navy); border: none; border-radius: 6px; padding: 5px 10px;
+}
+@media (max-width: 1000px) { .takeaways { padding-left: 14px; padding-right: 14px; } }
+
+/* Headings scrolled to by the takeaway buttons shouldn't hide under the sticky bar */
+.card h2 { scroll-margin-top: 150px; }
+
+.copy-link {
+  font: inherit; font-size: 0.85rem; padding: 6px 10px; cursor: pointer;
+  border: 1px solid var(--navy); background: #fff; color: var(--navy); border-radius: 6px;
+}
+.inline-toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 0.84rem; color: var(--muted); margin-bottom: 10px; cursor: pointer; }
+.inline-toggle input { accent-color: var(--navy); }
+.panel .be-note { font-size: 0.72rem; color: #8A5300; margin: 0 0 2px; font-style: italic; min-height: 0; }
+
 /* ---- Layout ---- */
 main { padding: 20px 32px 40px; max-width: 1400px; margin: 0 auto; }
 .grid-two { display: grid; grid-template-columns: minmax(380px, 5fr) 7fr; gap: 20px; }

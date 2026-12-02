@@ -16,6 +16,7 @@ export const state = {
   selectedCategory: null,   // a broad category (field) name, or null. Only one of the two is set at a time.
   hiddenOn: true,           // the "include hidden costs" toggle
   customCosts: null,        // null = use HIDDEN_COSTS; otherwise {books, tech, fees} from the sliders
+  independentY: false,      // break-even panels: shared y-axis (false) or one per panel (true)
   data: null,               // filled in by main.js after the JSON loads
 };
 

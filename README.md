@@ -21,9 +21,19 @@ JS modules that way. On GitHub Pages it works as is (Settings → Pages → depl
 3. **Break-even small multiples**: median cumulative position over 10 years, with the break-even point marked.
 4. **Sankey**: average costs (net price, books, tech, fees) → loans vs. out of pocket.
 
-Interactions: click a major anywhere to highlight it everywhere (Esc clears); filters for tier,
-region and internship; major search; hidden-cost toggle; "Your costs" sliders that update the
-break-even curves and Sankey right away; a data table for exact values.
+Interactions: click a major or a field anywhere to highlight it everywhere (Esc clears); filters for
+tier, region and internship; search for a major or field; hidden-cost toggle; "Your costs" sliders that
+update the break-even curves and Sankey right away; shared or per-panel y-axis for the break-even
+panels; a data table for exact values.
+
+**Key takeaways** at the top are calculated from the data when the page loads (all graduates,
+hidden costs from `js/config.js`), so they update if you change the costs. Each has a button that
+sets up the matching view. The break-even panels also add a short note when a major doesn't break
+even (gap growing, positive ROI but held back by interest, or a projected year).
+
+**Shareable links:** the address bar always holds the current view, and "Copy link to this view"
+copies it. Parameters: `tier`, `region`, `internship` (0/1), `major` or `field`, `hidden=off`,
+`books`/`tech`/`fees` (your costs), `y=own`. Example: `?field=Engineering&tier=ivy_elite`.
 
 ## Files
 
@@ -32,7 +42,9 @@ index.html             page layout
 css/style.css          styles (navy #14213D / gold #FCA311)
 js/config.js           ← HIDDEN_COSTS per major, slider ranges, colors. Edit here.
 js/state.js            shared state, setState/subscribe linking, tooltip, formatting
-js/controls.js         filters, search, toggle, sliders
+js/controls.js         filters, search, toggle, sliders, copy link
+js/takeaways.js        key-takeaway cards (computed from the data)
+js/url.js              reads/writes the view in the URL
 js/main.js             loads the data and starts the charts
 js/charts/*.js         one file per chart (sunburst, beeswarm, breakeven, sankey, table)
 data/prepare.py        CSV → JSON (standard library only)

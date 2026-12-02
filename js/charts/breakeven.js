@@ -8,7 +8,9 @@
 //
 // The curves without hidden costs come from data/breakeven.json. Hidden costs are
 // the same for everyone in a major, so subtracting them here is exact.
-// All panels share one y scale so they can be compared.
+// By default all panels share one y scale so they can be compared. The
+// "own y-axis" option gives each panel its own scale instead.
+// Under each label, a short note explains unusual cases (see noteFor).
 // ---------------------------------------------------------------------------
 
 import { NAVY } from "../config.js";
@@ -22,12 +24,13 @@ const W = 220, H = 120;
 const M = { top: 8, right: 8, bottom: 20, left: 40 };
 
 const x = d3.scaleLinear().domain([0, 10]).range([M.left, W - M.right]);
-const y = d3.scaleLinear().range([H - M.bottom, M.top]);
+const newY = (domain) => d3.scaleLinear().domain(domain).range([H - M.bottom, M.top]).nice();
 
-const line = d3.line().x((v, i) => x(i)).y((v) => y(v));
-// Areas above and below zero, so gains and losses read at a glance.
-const areaPos = d3.area().x((v, i) => x(i)).y0(() => y(0)).y1((v) => y(Math.max(0, v)));
-const areaNeg = d3.area().x((v, i) => x(i)).y0(() => y(0)).y1((v) => y(Math.min(0, v)));
+// Line and area generators for a given y scale. Areas above and below zero
+// are shaded separately so gains and losses read at a glance.
+const lineFor = (y) => d3.line().x((v, i) => x(i)).y((v) => y(v));
+const areaPosFor = (y) => d3.area().x((v, i) => x(i)).y0(y(0)).y1((v) => y(Math.max(0, v)));
+const areaNegFor = (y) => d3.area().x((v, i) => x(i)).y0(y(0)).y1((v) => y(Math.min(0, v)));
 
 let panels;   // one entry per major: { name, category, div, svg, ... }
 let firstDraw = true;   // draw instantly the first time, animate after that
@@ -60,6 +63,7 @@ export function init() {
       .text(m.category)
       .on("click", (event) => { event.stopPropagation(); toggleCategory(m.category); });
     const label = div.append("p").attr("class", "be-label");
+    const note = div.append("p").attr("class", "be-note");
 
     const svg = div.append("svg").attr("viewBox", [0, 0, W, H]).attr("aria-hidden", true);
     const yAxis = svg.append("g").attr("class", "axis").attr("transform", `translate(${M.left},0)`);
@@ -72,7 +76,7 @@ export function init() {
     const curve = svg.append("path").attr("class", "curve");
     const cross = svg.append("circle").attr("class", "cross").attr("r", 4.5);
 
-    return { ...m, div, label, yAxis, areaP, areaN, zero, base, curve, cross };
+    return { ...m, div, label, note, yAxis, areaP, areaN, zero, base, curve, cross };
   });
 }
 
@@ -103,22 +107,48 @@ export function breakEvenYear(curve) {
   return null;
 }
 
+/**
+ * A short explanation for curves that never reach zero, or "" if none is needed.
+ * Rules (checked in order), so the notes stay right when filters or costs change:
+ *   1. The curve goes down: loan payments are bigger than the yearly earnings gain.
+ *   2. The median net ROI is positive but the curve stays below zero: loan interest
+ *      (which net ROI ignores) is what keeps the graduate behind.
+ *   3. Otherwise it's rising too slowly: project when it would cross if the
+ *      year-10 trend continued in a straight line (a projection, not data).
+ */
+export function noteFor(name, curve) {
+  if (!curve || breakEvenYear(curve) !== null) return "";
+  const yearlyGain = curve[10] - curve[9];
+  if (yearlyGain <= 0) return "Loan payments are bigger than the earnings gain, so the gap grows every year.";
+  const roi = majorStats(name).medRoi - hiddenCosts(name).total;
+  if (roi > 0) return `Median net ROI is positive (${fmtMoney(roi)}), but loan interest keeps it below zero.`;
+  const projected = 10 + -curve[10] / yearlyGain;
+  if (projected > 30) return "Gaining so slowly it would take decades to break even.";
+  return `On pace for about year ${Math.round(projected)} if the trend continued.`;
+}
+
 function tooltipFor(name) {
   const c = adjustedCurve(name);
   if (!c) return statsHtml(name, null);
   const be = breakEvenYear(c);
+  const note = noteFor(name, c);
   const rows = `
     <tr><td>Paid out of pocket (yr 0)</td><td>${fmtMoney(-c[0])}</td></tr>
     <tr><td>Position after 10 years</td><td>${fmtMoney(c[10])}</td></tr>
-    <tr><td>Breaks even</td><td>${be === null ? "not within 10 yrs" : `year ${be.toFixed(1)}`}</td></tr>`;
+    <tr><td>Breaks even</td><td>${be === null ? "not within 10 yrs" : `year ${be.toFixed(1)}`}</td></tr>
+    ${note ? `<tr><td colspan="2" style="padding-top:4px;color:#C9CFDB">${note}</td></tr>` : ""}`;
   return statsHtml(name, majorStats(name), rows);
 }
 
+/** All the y values a panel draws (its curve, its dashed no-hidden-cost line, and 0). */
+function valuesFor(name) {
+  const c = adjustedCurve(name);
+  return c ? [...c, ...baseCurve(name), 0] : [0];
+}
+
 export function update(s) {
-  const curves = panels.map((p) => adjustedCurve(p.name)).filter(Boolean);
-  const bases = panels.map((p) => baseCurve(p.name)).filter(Boolean);
-  const all = [...curves.flat(), ...bases.flat(), 0];
-  y.domain(d3.extent(all)).nice();
+  // Shared scale: one domain covering every panel. Own scale: each panel fits its own data.
+  const shared = d3.extent(panels.flatMap((p) => valuesFor(p.name)));
 
   const t = d3.transition().duration(firstDraw ? 0 : 600);
   firstDraw = false;
@@ -129,21 +159,24 @@ export function update(s) {
     p.div.classed("selected", lit).classed("dimmed", hasSelection() && !lit);
     p.div.attr("aria-pressed", lit);
 
+    const y = newY(s.independentY ? d3.extent(valuesFor(p.name)) : shared);
     p.yAxis.transition(t).call(d3.axisLeft(y).ticks(4).tickSize(3).tickFormat(fmtShort));
     p.zero.transition(t).attr("y1", y(0)).attr("y2", y(0));
 
     if (!c) {
       p.label.text("No graduates match these filters");
+      p.note.text("");
       p.curve.attr("d", null); p.base.attr("d", null); p.areaP.attr("d", null); p.areaN.attr("d", null);
       p.cross.attr("opacity", 0);
       return;
     }
 
-    p.curve.transition(t).attr("d", line(c));
-    p.areaP.transition(t).attr("d", areaPos(c));
-    p.areaN.transition(t).attr("d", areaNeg(c));
+    p.curve.transition(t).attr("d", lineFor(y)(c));
+    p.areaP.transition(t).attr("d", areaPosFor(y)(c));
+    p.areaN.transition(t).attr("d", areaNegFor(y)(c));
     // The dashed "without hidden costs" line only shows when the toggle is on.
-    p.base.transition(t).attr("d", line(baseCurve(p.name))).attr("opacity", s.hiddenOn ? 1 : 0);
+    p.base.transition(t).attr("d", lineFor(y)(baseCurve(p.name))).attr("opacity", s.hiddenOn ? 1 : 0);
+    p.note.text(noteFor(p.name, c));
 
     const be = breakEvenYear(c);
     if (be === null) {

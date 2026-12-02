@@ -4,6 +4,8 @@
 
 import { state, subscribe, setState } from "./state.js";
 import { initControls, updateControls } from "./controls.js";
+import { initTakeaways } from "./takeaways.js";
+import { readUrlState, writeUrlState } from "./url.js";
 import * as sunburst from "./charts/sunburst.js";
 import * as beeswarm from "./charts/beeswarm.js";
 import * as breakeven from "./charts/breakeven.js";
@@ -21,17 +23,24 @@ async function start() {
   ]);
   state.data = { majors, categories, curves, grads };
 
+  // Settings from a shared link (e.g. ?field=Engineering) go into the state before
+  // anything is drawn, so the charts start in that view.
+  const fromUrl = readUrlState(majors);
+  Object.assign(state, fromUrl);
+
   initControls();
+  initTakeaways();
   charts.forEach((chart) => chart.init());
 
-  // Every state change: update the controls, then every chart.
+  // Every state change: update the controls, then every chart, then the URL.
   subscribe((s, changed) => {
     updateControls(s, changed);
     charts.forEach((chart) => chart.update(s, changed));
+    writeUrlState(s);
   });
 
-  // First draw.
-  setState({});
+  // First draw. Passing the URL settings tells each chart what changed (e.g. zoom the sunburst).
+  setState(fromUrl);
 }
 
 start().catch((err) => {
