@@ -61,7 +61,9 @@ function currentAmounts() {
     hidden = averageHiddenCosts();
   }
   if (!stats) return null;
-  const costs = { net: stats.meanNetCost, books: hidden.books, tech: hidden.tech, fees: hidden.fees };
+  // "Your cost of college" replaces the average net price when it's set.
+  const net = state.customNetPrice ?? stats.meanNetCost;
+  const costs = { net, books: hidden.books, tech: hidden.tech, fees: hidden.fees };
   const total = COSTS.reduce((sum, k) => sum + costs[k], 0);
   const loanShare = Math.min(1, stats.meanDebt / total);
   return { costs, total, loanShare, n: stats.n };
@@ -126,7 +128,7 @@ export function update(s) {
   const isLeft = (d) => d.x0 < W / 2;
   node.select(".node-label")
     .attr("text-anchor", (d) => (isLeft(d) ? "end" : "start"))
-    .text((d) => d.name)
+    .text((d) => (d.id === "net" && s.customNetPrice !== null ? "Net price (your cost)" : d.name))
     .transition(t)
     .attr("x", (d) => (isLeft(d) ? d.x0 - 8 : d.x1 + 8))
     .attr("y", (d) => (d.y0 + d.y1) / 2 - 2);

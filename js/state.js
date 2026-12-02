@@ -16,6 +16,7 @@ export const state = {
   selectedCategory: null,   // a broad category (field) name, or null. Only one of the two is set at a time.
   hiddenOn: true,           // the "include hidden costs" toggle
   customCosts: null,        // null = use HIDDEN_COSTS; otherwise {books, tech, fees} from the sliders
+  customNetPrice: null,     // null = dataset net price per major; otherwise the user's own 4-year net price
   independentY: false,      // break-even panels: shared y-axis (false) or one per panel (true)
   data: null,               // filled in by main.js after the JSON loads
 };
@@ -133,6 +134,30 @@ export function averageHiddenCosts(category = null) {
   if (n === 0) return { books: 0, tech: 0, fees: 0, total: 0 };
   const avg = { books: totals.books / n, tech: totals.tech / n, fees: totals.fees / n };
   return { ...avg, total: avg.books + avg.tech + avg.fees };
+}
+
+// ---- "Your cost of college" ---------------------------------------------------
+
+/**
+ * How much less (positive) or more (negative) the user pays than the typical graduate
+ * in this group, using the group's median 4-year net price. 0 when no custom price is set.
+ * Only the out-of-pocket part changes; loans stay at the group's typical amount.
+ */
+export function netPriceSavings(stats) {
+  if (state.customNetPrice === null || !stats) return 0;
+  return stats.medNetCost - state.customNetPrice;
+}
+
+/** Median net ROI for a group, with the user's net price and hidden costs applied. */
+export function adjustedMedianRoi(stats, hidden) {
+  return stats.medRoi + netPriceSavings(stats) - hidden;
+}
+
+/** Stats for whatever is selected (major, field, or all majors), plus a label for it. */
+export function selectionStats() {
+  if (state.selectedMajor) return { stats: majorStats(state.selectedMajor), label: state.selectedMajor };
+  if (state.selectedCategory) return { stats: categoryStats(state.selectedCategory), label: state.selectedCategory };
+  return { stats: majorStats("ALL"), label: "all majors" };
 }
 
 /** Default slider values, used by the "Reset" button. */

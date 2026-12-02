@@ -23,7 +23,8 @@ JS modules that way. On GitHub Pages it works as is (Settings → Pages → depl
 
 Interactions: click a major or a field anywhere to highlight it everywhere (Esc clears); filters for
 tier, region and internship; search for a major or field; hidden-cost toggle; "Your costs" sliders that
-update the break-even curves and Sankey right away; shared or per-panel y-axis for the break-even
+update the break-even curves and Sankey right away; a "your cost of college" box (starts at the dataset's
+median net price) to compare your own price with each major; shared or per-panel y-axis for the break-even
 panels; a data table for exact values.
 
 **Key takeaways** at the top are calculated from the data when the page loads (all graduates,
@@ -33,13 +34,13 @@ even (gap growing, positive ROI but held back by interest, or a projected year).
 
 **Shareable links:** the address bar always holds the current view, and "Copy link to this view"
 copies it. Parameters: `tier`, `region`, `internship` (0/1), `major` or `field`, `hidden=off`,
-`books`/`tech`/`fees` (your costs), `y=own`. Example: `?field=Engineering&tier=ivy_elite`.
+`books`/`tech`/`fees` (your costs), `price` (your cost of college), `y=own`. Example: `?field=Engineering&tier=ivy_elite`.
 
 ## Checking that everything works
 
 ```bash
 python -m unittest discover tests     # data + file checks (about 1 second)
-python tests/browser_check.py         # loads the real page in headless Chrome, 7 views (about 30 seconds)
+python tests/browser_check.py         # headless Chrome: 8 views + typing into the controls (about 40 seconds)
 ```
 
 The data tests fail if `data/*.json` is out of date with the CSV (re-run `python data/prepare.py`),

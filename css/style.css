@@ -127,6 +127,24 @@ kbd {
 }
 .cost-mode { font-size: 0.82rem; color: var(--muted); }
 
+/* "Your cost of college" input */
+.net-price { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); }
+/* Override the stacked label style used by the other controls, so the label stays on one line */
+.controls .net-price label { display: block; }
+.net-price label span { color: #8A93A8; }
+.net-price-row { display: flex; align-items: center; gap: 6px; }
+.net-price .prefix { font-size: 0.92rem; color: var(--text); }
+.net-price input {
+  font: inherit; font-size: 0.92rem; color: var(--text); width: 120px;
+  padding: 5px 8px; border: 1px solid #C5CAD6; border-radius: 6px;
+}
+.net-price input.custom { border-color: var(--navy); border-width: 2px; background: #FFF8EC; }
+.net-price button {
+  font: inherit; font-size: 0.8rem; padding: 4px 8px; cursor: pointer;
+  border: 1px solid var(--navy); background: #fff; color: var(--navy); border-radius: 6px;
+}
+.net-price small { font-size: 0.74rem; }
+
 /* ---- Key takeaways ---- */
 .takeaways { background: var(--navy); padding: 4px 32px 22px; }
 .takeaways h2 { color: #fff; font-size: 1rem; margin: 0 0 10px; }
@@ -170,6 +188,7 @@ main { padding: 20px 32px 40px; max-width: 1400px; margin: 0 auto; }
 .card h2 { font-size: 1.12rem; margin: 0 0 4px; }
 .card .sub { font-size: 0.86rem; color: var(--muted); margin: 0 0 10px; max-width: 95ch; }
 body:not(.hidden-on) .hidden-note { display: none; }
+body:not(.custom-price) .price-note { display: none; }
 .chart { width: 100%; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 

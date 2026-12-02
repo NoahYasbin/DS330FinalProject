@@ -5,6 +5,7 @@
 //   year 0      = −(net price − debt)          what was paid out of pocket
 //   each year   + earnings gain over a high-school grad − 12 loan payments
 //   hidden costs: subtracted from every year (they're paid up front, out of pocket)
+//   your net price: shifts every year by the difference from the major's median price
 //
 // The curves without hidden costs come from data/breakeven.json. Hidden costs are
 // the same for everyone in a major, so subtracting them here is exact.
@@ -16,7 +17,7 @@
 import { NAVY } from "../config.js";
 import {
   state, toggleMajor, toggleCategory, isHighlighted, hasSelection,
-  hiddenCosts, majorStats, filterKey, fmtMoney, fmtShort,
+  hiddenCosts, majorStats, filterKey, fmtMoney, fmtShort, netPriceSavings, adjustedMedianRoi,
   statsHtml, showTooltip, hideTooltip,
 } from "../state.js";
 
@@ -80,13 +81,22 @@ export function init() {
   });
 }
 
-/** Curve without hidden costs (from the JSON) for the current filters. */
+/**
+ * Curve without hidden costs for the current filters (from the JSON).
+ * With "your cost of college" set, the whole curve moves up by what you save
+ * (or down by what you pay extra) compared with the major's median net price.
+ * Savings can't push out-of-pocket below $0: loans stay at the typical amount.
+ */
 function baseCurve(name) {
-  return state.data.curves.curves[filterKey()][name];
+  const raw = state.data.curves.curves[filterKey()][name];
+  if (!raw) return null;
+  const outOfPocket = Math.max(0, -raw[0]);
+  const savings = Math.min(netPriceSavings(majorStats(name)), outOfPocket);
+  return savings === 0 ? raw : raw.map((v) => v + savings);
 }
 
-/** Curve with this major's current hidden costs subtracted. */
-function adjustedCurve(name) {
+/** Curve with this major's current hidden costs subtracted (also used by the table). */
+export function adjustedCurve(name) {
   const base = baseCurve(name);
   if (!base) return null;
   const h = hiddenCosts(name).total;
@@ -94,17 +104,21 @@ function adjustedCurve(name) {
 }
 
 /**
- * First year (with decimals) where the curve goes from below zero to zero or above.
- * Uses straight-line interpolation between yearly points. null = not within 10 years.
+ * The year (with decimals) from which the curve stays at or above zero.
+ * null = still below zero at year 10, so not within the window.
+ *
+ * "Stays above" matters: a curve can start at $0 (nothing paid out of pocket) and
+ * then sink because loan payments exceed the earnings gain. That isn't breaking even.
+ * Uses straight-line interpolation between yearly points.
  */
 export function breakEvenYear(curve) {
-  if (curve[0] >= 0) return 0;
-  for (let i = 1; i < curve.length; i++) {
-    if (curve[i - 1] < 0 && curve[i] >= 0) {
-      return i - 1 + -curve[i - 1] / (curve[i] - curve[i - 1]);
-    }
-  }
-  return null;
+  const last = curve.length - 1;
+  if (curve[last] < 0) return null;
+  // The last year that's still below zero; the crossing is between it and the next year.
+  let i = last;
+  while (i >= 0 && curve[i] >= 0) i--;
+  if (i < 0) return 0;   // never below zero
+  return i + -curve[i] / (curve[i + 1] - curve[i]);
 }
 
 /**
@@ -120,7 +134,7 @@ export function noteFor(name, curve) {
   if (!curve || breakEvenYear(curve) !== null) return "";
   const yearlyGain = curve[10] - curve[9];
   if (yearlyGain <= 0) return "Loan payments are bigger than the earnings gain, so the gap grows every year.";
-  const roi = majorStats(name).medRoi - hiddenCosts(name).total;
+  const roi = adjustedMedianRoi(majorStats(name), hiddenCosts(name).total);
   if (roi > 0) return `Median net ROI is positive (${fmtMoney(roi)}), but loan interest keeps it below zero.`;
   const projected = 10 + -curve[10] / yearlyGain;
   if (projected > 30) return "Gaining so slowly it would take decades to break even.";
@@ -132,12 +146,16 @@ function tooltipFor(name) {
   if (!c) return statsHtml(name, null);
   const be = breakEvenYear(c);
   const note = noteFor(name, c);
+  const stats = majorStats(name);
+  const price = state.customNetPrice === null
+    ? `${fmtMoney(stats.medNetCost)} (median)` : `${fmtMoney(state.customNetPrice)} (yours)`;
   const rows = `
+    <tr><td>Net price used</td><td>${price}</td></tr>
     <tr><td>Paid out of pocket (yr 0)</td><td>${fmtMoney(-c[0])}</td></tr>
     <tr><td>Position after 10 years</td><td>${fmtMoney(c[10])}</td></tr>
     <tr><td>Breaks even</td><td>${be === null ? "not within 10 yrs" : `year ${be.toFixed(1)}`}</td></tr>
     ${note ? `<tr><td colspan="2" style="padding-top:4px;color:#C9CFDB">${note}</td></tr>` : ""}`;
-  return statsHtml(name, majorStats(name), rows);
+  return statsHtml(name, stats, rows);
 }
 
 /** All the y values a panel draws (its curve, its dashed no-hidden-cost line, and 0). */

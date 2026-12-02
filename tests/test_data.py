@@ -69,6 +69,14 @@ class TestGeneratedJson(unittest.TestCase):
         for key in ["all|all|all", "all|all|1", "all|all|0"]:   # used by the takeaways
             self.assertIn(key, keys)
 
+    def test_median_net_price_present(self):
+        """The "your cost of college" input uses medNetCost as its starting value."""
+        for key, stats in self.majors["stats"].items():
+            for name, s in stats.items():
+                if s:
+                    self.assertGreater(s["medNetCost"], 0, f"{key} {name}")
+        self.assertEqual(self.majors["stats"]["all|all|all"]["ALL"]["medNetCost"], 81000)
+
     def test_every_major_has_a_category_in_the_list(self):
         for m in self.majors["majors"]:
             self.assertIn(m["category"], self.majors["categories"])
@@ -100,7 +108,7 @@ class TestGeneratedJson(unittest.TestCase):
         g = self.grads
         n = len(g["major"])
         self.assertEqual(n, 2000)
-        for col in ["tier", "region", "internship", "netRoi"]:
+        for col in ["tier", "region", "internship", "netRoi", "netCost"]:
             self.assertEqual(len(g[col]), n, col)
         self.assertEqual(g["majors"], self.names, "sample major order must match majors.json")
         self.assertTrue(all(0 <= i < len(g["majors"]) for i in g["major"]))

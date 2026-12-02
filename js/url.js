@@ -6,6 +6,7 @@
 //   major or field             the selection
 //   hidden=off                 hidden costs toggled off
 //   books, tech, fees          the user's own costs from the sliders
+//   price                      your 4-year net price ("your cost of college")
 //   y=own                      break-even panels use their own y-axis
 //
 // Only settings that differ from the defaults are written, so the default view is a clean URL.
@@ -29,6 +30,8 @@ export function readUrlState(data) {
 
   if (p.get("hidden") === "off") changes.hiddenOn = false;
   if (p.get("y") === "own") changes.independentY = true;
+  const price = Number(p.get("price"));
+  if (p.has("price") && p.get("price") !== "" && Number.isFinite(price) && price >= 0) changes.customNetPrice = price;
 
   // Custom costs: only if at least one is in the URL; missing ones use the slider start value.
   if (Object.keys(SLIDERS).some((k) => p.has(k))) {
@@ -60,6 +63,7 @@ function writeUrlNow(state) {
   if (state.selectedCategory) p.set("field", state.selectedCategory);
   if (!state.hiddenOn) p.set("hidden", "off");
   if (state.customCosts) for (const [k, v] of Object.entries(state.customCosts)) p.set(k, v);
+  if (state.customNetPrice !== null) p.set("price", state.customNetPrice);
   if (state.independentY) p.set("y", "own");
 
   const query = p.toString();

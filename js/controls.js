@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { SLIDERS, TIER_LABELS } from "./config.js";
-import { state, setState, clearSelection, defaultSliderValues } from "./state.js";
+import { state, setState, clearSelection, defaultSliderValues, selectionStats, fmtMoney } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
@@ -97,6 +97,19 @@ export function initControls() {
     setState({ customCosts: null });
   });
 
+  // ---- Your cost of college: replaces every major's net price while it's set ----
+  $("net-price").addEventListener("input", (e) => {
+    // An empty box means "no price of my own": go back to the dataset values.
+    const value = e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0);
+    setState({ customNetPrice: value });
+  });
+  // Leaving an empty box: show the dataset value again.
+  $("net-price").addEventListener("blur", () => updateNetPrice(state));
+  $("reset-net-price").addEventListener("click", () => {
+    setState({ customNetPrice: null });
+    $("net-price").focus();
+  });
+
   // ---- Break-even y-axis option ----
   $("toggle-independent-y").addEventListener("change", (e) => setState({ independentY: e.target.checked }));
 
@@ -110,6 +123,31 @@ export function initControls() {
     }
     setTimeout(() => ($("copy-status").textContent = ""), 2500);
   });
+}
+
+/**
+ * The "your cost of college" box: shows the dataset's median net price for the current
+ * selection until the user types their own, then compares the two.
+ */
+function updateNetPrice(s) {
+  const { stats, label } = selectionStats();
+  const base = stats ? stats.medNetCost : null;
+  const input = $("net-price");
+  const custom = s.customNetPrice;
+
+  if (document.activeElement !== input) input.value = custom ?? base ?? "";
+  input.classList.toggle("custom", custom !== null);
+  $("reset-net-price").hidden = custom === null;
+
+  let text = "";
+  if (base !== null && custom === null) {
+    text = `Dataset median for ${label}: ${fmtMoney(base)}`;
+  } else if (base !== null) {
+    const diff = custom - base;
+    text = diff === 0 ? `Same as the ${label} median`
+      : `${fmtMoney(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the ${label} median (${fmtMoney(base)})`;
+  }
+  $("net-price-base").textContent = text;
 }
 
 /** Read all sliders and store them as the user's own costs. */
@@ -142,6 +180,7 @@ export function updateControls(s) {
   // Don't overwrite a box the user is typing in.
   const typing = document.activeElement && document.activeElement.closest("#sliders");
   if (!typing) setSliderInputs(s.customCosts || defaultSliderValues());
+  updateNetPrice(s);
 
   const label = s.selectedMajor || (s.selectedCategory ? `${s.selectedCategory} (all majors)` : "");
   $("selection-chip").hidden = !label;
@@ -149,6 +188,7 @@ export function updateControls(s) {
   if (!label && document.activeElement !== $("search")) $("search").value = "";
 
   document.body.classList.toggle("hidden-on", s.hiddenOn);
+  document.body.classList.toggle("custom-price", s.customNetPrice !== null);
   document.querySelectorAll("#sliders input").forEach((el) => (el.disabled = !s.hiddenOn));
 
   $("cost-mode").textContent = !s.hiddenOn

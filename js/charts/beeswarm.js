@@ -40,6 +40,7 @@ export function init() {
       region: g.regions[g.region[i]],
       internship: String(g.internship[i]),
       netRoi: g.netRoi[i],
+      netCost: g.netCost[i],
     };
   });
 
@@ -99,7 +100,9 @@ export function init() {
 
 /** Net ROI after subtracting this major's hidden costs (zero when the toggle is off). */
 function adjustedRoi(d) {
-  return d.netRoi - hiddenCosts(d.major).total;
+  // With "your cost of college" set, swap this graduate's net price for yours.
+  const priceDifference = state.customNetPrice === null ? 0 : d.netCost - state.customNetPrice;
+  return d.netRoi + priceDifference - hiddenCosts(d.major).total;
 }
 
 /** Run the force simulation for a fixed number of ticks, without animating each tick. */
@@ -134,6 +137,8 @@ function tooltipFor(d) {
   const rows = `
     <tr><td>This graduate's net ROI</td><td>${fmtMoney(adjustedRoi(d))}</td></tr>
     ${hidden ? `<tr><td>(hidden costs subtracted)</td><td>${fmtMoney(hidden)}</td></tr>` : ""}
+    <tr><td>Net price</td><td>${state.customNetPrice === null ? fmtMoney(d.netCost)
+      : `${fmtMoney(state.customNetPrice)} (yours, was ${fmtMoney(d.netCost)})`}</td></tr>
     <tr><td>Institution tier</td><td>${TIER_LABELS[d.tier]}</td></tr>
     <tr><td colspan="2" style="padding-top:6px;color:#C9CFDB">Major medians (current filters):</td></tr>`;
   return statsHtml(d.major, majorStats(d.major), "").replace("<table>", `<table>${rows}`);
@@ -177,7 +182,7 @@ function drawDots(animate = false) {
 }
 
 export function update(s, changed) {
-  const costsChanged = changed.includes("hiddenOn") || changed.includes("customCosts");
+  const costsChanged = ["hiddenOn", "customCosts", "customNetPrice"].some((k) => changed.includes(k));
   if (!costsChanged) {
     drawDots();   // only selection/filters changed: restyle, no re-layout
     return;

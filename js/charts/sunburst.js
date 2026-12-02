@@ -148,7 +148,7 @@ function tooltipFor(d) {
 
 export function update(s, changed) {
   // The sunburst doesn't use hidden costs, the sliders or the break-even y-axis setting.
-  const ignored = ["hiddenOn", "customCosts", "independentY"];
+  const ignored = ["hiddenOn", "customCosts", "customNetPrice", "independentY"];
   if (changed.length && changed.every((k) => ignored.includes(k))) return;
 
   updateFocus(s, changed);

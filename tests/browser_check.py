@@ -12,6 +12,7 @@ Set the CHROME environment variable if Chrome isn't found automatically.
 
 import argparse
 import functools
+import json
 import http.server
 import os
 import shutil
@@ -161,6 +162,8 @@ def view_default(p):
     assert p.one(id="sankey-subject")["text"] == "All majors"
     assert not selected_panels(p)
     assert "Engineering pays off fastest" in p.find(cls="takeaway")[0]["text"]
+    assert p.one(id="net-price-base")["text"] == "Dataset median for all majors: $81,000"
+    assert "hidden" in p.one(id="reset-net-price")["attrs"], "Reset should be hidden until a price is entered"
 
 
 def view_major(p):
@@ -199,6 +202,21 @@ def view_custom_costs(p):
     assert "$3,500" in p.one(id="cost-mode")["text"], p.one(id="cost-mode")["text"]
 
 
+def view_custom_price(p):
+    assert "$41,000 less than the all majors median ($81,000)" in p.one(id="net-price-base")["text"]
+    sankey_labels = " ".join(e["text"] for e in p.find(tag="text", cls="node-label"))
+    sankey_values = " ".join(e["text"] for e in p.find(tag="text", cls="node-value"))
+    assert "Net price (your cost)" in sankey_labels
+    assert "$40,000" in sankey_values, sankey_values
+    assert "hidden" not in p.one(id="reset-net-price")["attrs"]
+    # A lower price means less out of pocket, so no more majors fail to break even than by default (5).
+    labels = {p.find(tag="span", inside=panel)[0]["text"]: p.one(cls="be-label", inside=panel)["text"]
+              for panel in p.find(cls="panel")}
+    assert sum("not" in t for t in labels.values()) <= 5, labels
+    # Fine Arts starts at $0 here but sinks (loan payments > earnings gain): that's not breaking even.
+    assert "not" in labels["Fine Arts"], labels["Fine Arts"]
+
+
 def view_garbage_url(p):
     assert chip(p) is None, "invalid URL values must be ignored"
     assert "<script>" not in p.one(id="selection-name")["text"]
@@ -211,8 +229,25 @@ VIEWS = [
     ("field-business", "?field=Business", view_field_named_like_a_major),
     ("filters", "?tier=ivy_elite&region=west&internship=1&hidden=off&y=own", view_filters),
     ("custom-costs", "?books=1000&tech=2000&fees=500", view_custom_costs),
-    ("garbage-url", "?tier=hack&major=%3Cscript%3E&books=-5&y=sideways", view_garbage_url),
+    ("custom-price", "?price=40000", view_custom_price),
+    ("garbage-url", "?tier=hack&major=%3Cscript%3E&books=-5&y=sideways&price=abc", view_garbage_url),
 ]
+
+
+def run_interactions(chrome, base_url):
+    """Run tests/interaction.html (types into the controls like a person) and return the failure count."""
+    page = render(chrome, base_url + "tests/interaction.html")
+    out = page.one(id="results")
+    if out["attrs"].get("data-done") != "true":
+        print(f"  FAIL  interactions     didn't finish: {out['text'][:200]}")
+        return 1
+    failures = 0
+    for r in json.loads(out["text"]):
+        status = "PASS" if r["ok"] else "FAIL"
+        detail = "" if r["ok"] else f"  (got: {r.get('detail')})"
+        print(f"  {status}  typing: {r['name']}{detail}")
+        failures += not r["ok"]
+    return failures
 
 
 def main():
@@ -236,10 +271,14 @@ def main():
             except AssertionError as e:
                 failures += 1
                 print(f"  FAIL  {name:16s} {query}\n        {e}")
+        print()
+        interaction_failures = run_interactions(chrome, base_url)
     finally:
         server.shutdown()
 
-    print(f"\n{len(VIEWS) - failures}/{len(VIEWS)} views passed")
+    print(f"\n{len(VIEWS) - failures}/{len(VIEWS)} views passed, "
+          f"{interaction_failures} interaction check(s) failed")
+    failures += interaction_failures
     sys.exit(1 if failures else 0)
 
 

@@ -3,8 +3,8 @@
 // and screen-reader users (and anyone who wants exact values) a non-visual view.
 // ---------------------------------------------------------------------------
 
-import { state, toggleMajor, isHighlighted, majorStats, hiddenCosts, filterKey, ratio, fmtMoney } from "../state.js";
-import { breakEvenYear } from "./breakeven.js";
+import { state, toggleMajor, isHighlighted, majorStats, hiddenCosts, ratio, fmtMoney, adjustedMedianRoi } from "../state.js";
+import { breakEvenYear, adjustedCurve } from "./breakeven.js";
 
 const COLUMNS = [
   "Major", "Field", "Graduates", "Median debt (borrowers)", "Median annual earnings",
@@ -25,13 +25,13 @@ export function update(s) {
   const rows = state.data.majors.majors.map((m) => {
     const st = majorStats(m.name);
     const hidden = hiddenCosts(m.name).total;
-    const base = state.data.curves.curves[filterKey()][m.name];
-    const be = base ? breakEvenYear(base.map((v) => v - hidden)) : null;
+    const curve = adjustedCurve(m.name);   // includes hidden costs and "your cost of college"
+    const be = curve ? breakEvenYear(curve) : null;
     return {
       name: m.name,
       cells: st ? [
         m.name, m.category, st.n.toLocaleString(), fmtMoney(st.medDebt), fmtMoney(st.medEarnings),
-        ratio(st)?.toFixed(2) ?? "–", fmtMoney(hidden), fmtMoney(st.medRoi - hidden),
+        ratio(st)?.toFixed(2) ?? "–", fmtMoney(hidden), fmtMoney(adjustedMedianRoi(st, hidden)),
         be === null ? "> 10 yrs" : `yr ${be.toFixed(1)}`,
       ] : [m.name, m.category, "0", "–", "–", "–", "–", "–", "–"],
     };

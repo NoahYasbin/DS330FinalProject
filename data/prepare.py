@@ -101,6 +101,8 @@ def summarize(group):
         "medDebt": round(statistics.median(borrowers)) if borrowers else 0,
         "medEarnings": round(statistics.median(g["annual_earnings"] for g in group)),
         "medRoi": round(statistics.median(g["net_roi"] for g in group)),
+        # Base for the "your cost of college" input: the typical 4-year net price.
+        "medNetCost": round(statistics.median(g["net_cost"] for g in group)),
         # Means (not medians) for the Sankey so the flows add up.
         "meanNetCost": round(statistics.fmean(g["net_cost"] for g in group)),
         "meanDebt": round(statistics.fmean(g["debt"] for g in group)),
@@ -197,6 +199,7 @@ def main():
         "region": [REGIONS.index(r["region"]) for r in sample],
         "internship": [int(r["internship"]) for r in sample],
         "netRoi": [round(r["net_roi"]) for r in sample],
+        "netCost": [round(r["net_cost"]) for r in sample],   # lets the beeswarm swap in "your cost"
     }
 
     meta = {
