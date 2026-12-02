@@ -41,10 +41,17 @@ async function start() {
 
   // First draw. Passing the URL settings tells each chart what changed (e.g. zoom the sunburst).
   setState(fromUrl);
+  document.body.dataset.status = "ready";   // read by tests/browser_check.py
 }
+
+// Count uncaught errors so tests/browser_check.py can fail on them.
+window.addEventListener("error", () => {
+  document.body.dataset.jsErrors = Number(document.body.dataset.jsErrors || 0) + 1;
+});
 
 start().catch((err) => {
   console.error(err);
+  document.body.dataset.status = "error";
   document.getElementById("charts").insertAdjacentHTML(
     "afterbegin",
     `<p class="card">Could not load the data. Run <code>python -m http.server</code> in the repo

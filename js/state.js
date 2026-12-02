@@ -99,8 +99,18 @@ export function ratio(stats) {
  */
 export function hiddenCosts(major) {
   if (!state.hiddenOn) return { books: 0, tech: 0, fees: 0, total: 0 };
-  const c = state.customCosts || HIDDEN_COSTS[major] || { books: 0, tech: 0, fees: 0 };
+  const c = state.customCosts || HIDDEN_COSTS[major] || missingHiddenCosts(major);
   return { ...c, total: c.books + c.tech + c.fees };
+}
+
+const warnedMajors = new Set();
+/** A major in the data but not in config.js: warn once in the console and use $0. */
+function missingHiddenCosts(major) {
+  if (!warnedMajors.has(major)) {
+    console.warn(`HIDDEN_COSTS in js/config.js has no entry for "${major}". Using $0.`);
+    warnedMajors.add(major);
+  }
+  return { books: 0, tech: 0, fees: 0 };
 }
 
 /**
@@ -158,7 +168,7 @@ export function statsHtml(title, stats, extraRows = "") {
     <table>
       <tr><td>Median debt (borrowers)</td><td>${fmtMoney(stats.medDebt)}</td></tr>
       <tr><td>Median annual earnings</td><td>${fmtMoney(stats.medEarnings)}</td></tr>
-      <tr><td>Debt ÷ earnings</td><td>${ratio(stats).toFixed(2)}</td></tr>
+      <tr><td>Debt ÷ earnings</td><td>${ratio(stats)?.toFixed(2) ?? "–"}</td></tr>
       ${extraRows}
       <tr><td>Graduates (n)</td><td>${stats.n.toLocaleString()}</td></tr>
     </table>${warn}`;

@@ -24,7 +24,7 @@ function majorFacts() {
 }
 
 const listNames = (names) =>
-  names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** Build the list of takeaway cards. Cards whose pattern isn't in the data are left out. */
 function buildTakeaways() {

@@ -31,7 +31,7 @@ export function update(s) {
       name: m.name,
       cells: st ? [
         m.name, m.category, st.n.toLocaleString(), fmtMoney(st.medDebt), fmtMoney(st.medEarnings),
-        ratio(st).toFixed(2), fmtMoney(hidden), fmtMoney(st.medRoi - hidden),
+        ratio(st)?.toFixed(2) ?? "–", fmtMoney(hidden), fmtMoney(st.medRoi - hidden),
         be === null ? "> 10 yrs" : `yr ${be.toFixed(1)}`,
       ] : [m.name, m.category, "0", "–", "–", "–", "–", "–", "–"],
     };

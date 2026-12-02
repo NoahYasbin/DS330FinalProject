@@ -18,8 +18,10 @@ so we calculate every combination here instead of in the browser.
 The key for a combination looks like "top_public|south|1" or "all|all|all".
 """
 
+import argparse
 import csv
 import json
+import sys
 import random
 import statistics
 from itertools import product
@@ -125,15 +127,34 @@ def matches(row, tier, region, intern):
             and (intern == "all" or row["internship"] == intern))
 
 
+def check_values(rows):
+    """Stop with a clear message if the CSV has a tier/region/internship value we don't know."""
+    for column, allowed in [("tier", TIERS), ("region", REGIONS), ("internship", INTERNSHIP)]:
+        unknown = {r[column] for r in rows} - set(allowed)
+        if unknown:
+            sys.exit(f"Unexpected {column} value(s) in the CSV: {sorted(unknown)}. "
+                     f"Add them to the {column.upper()} list at the top of data/prepare.py.")
+
+
+OUT_DIR = HERE   # changed by --out (the tests write to a temporary folder)
+
+
 def write_json(name, obj):
-    path = HERE / name
+    path = OUT_DIR / name
     with open(path, "w") as f:
         json.dump(obj, f, separators=(",", ":"))
     print(f"  {name:20s} {path.stat().st_size / 1024:7.1f} KB")
 
 
 def main():
+    global OUT_DIR
+    parser = argparse.ArgumentParser(description="Turn the cleaned CSV into JSON for the website.")
+    parser.add_argument("--out", type=Path, default=HERE, help="folder for the JSON files (default: data/)")
+    OUT_DIR = parser.parse_args().out
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
     rows = load_rows()
+    check_values(rows)
     for r in rows:
         r["curve"] = breakeven_curve(r)
     print(f"Read {len(rows):,} graduates from {SOURCE.name}")

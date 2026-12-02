@@ -17,6 +17,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Elements with the hidden attribute stay hidden even if a rule below sets display */
+[hidden] { display: none !important; }
 body { margin: 0; line-height: 1.45; }
 
 /* Keyboard focus: a thick gold ring, visible on every element */

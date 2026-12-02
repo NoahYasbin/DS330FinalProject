@@ -35,6 +35,7 @@ const arc = d3.arc()
 let svg, pathGroup, labelGroup, center, centerLabel, centerHint;
 let focusId = "root";             // which node we're zoomed into
 let current = new Map();          // id -> the arc's currently drawn angles/radii
+let firstDraw = true;             // draw instantly the first time, animate after that
 
 export function init() {
   svg = d3.select("#sunburst").append("svg")
@@ -161,7 +162,8 @@ export function update(s, changed) {
     d.current = current.get(d.id) || d.target;
   });
 
-  const t = svg.transition().duration(750);
+  const t = svg.transition().duration(firstDraw ? 0 : 750);
+  firstDraw = false;
 
   // ---- Arcs ----
   const paths = pathGroup.selectAll("path")

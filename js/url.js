@@ -41,8 +41,19 @@ export function readUrlState(data) {
   return changes;
 }
 
-/** Write the current state into the URL without adding a browser history entry. */
+let writeTimer = null;
+
+/**
+ * Write the current state into the URL without adding a browser history entry.
+ * Waits until changes pause for 250 ms: dragging a slider fires dozens of changes
+ * per second, and Safari throws an error after ~100 URL updates in 10 seconds.
+ */
 export function writeUrlState(state) {
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(() => writeUrlNow(state), 250);
+}
+
+function writeUrlNow(state) {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(state.filters)) if (v !== "all") p.set(k, v);
   if (state.selectedMajor) p.set("major", state.selectedMajor);
