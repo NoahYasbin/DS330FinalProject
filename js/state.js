@@ -13,6 +13,7 @@ import { HIDDEN_COSTS, SLIDERS, SMALL_SAMPLE } from "./config.js";
 export const state = {
   filters: { tier: "all", region: "all", internship: "all" },
   selectedMajor: null,      // a major name, or null
+  selectedCategory: null,   // a broad category (field) name, or null. Only one of the two is set at a time.
   hiddenOn: true,           // the "include hidden costs" toggle
   customCosts: null,        // null = use HIDDEN_COSTS; otherwise {books, tech, fees} from the sliders
   data: null,               // filled in by main.js after the JSON loads
@@ -34,7 +35,31 @@ export function setState(changes) {
 
 /** Click a major: select it, or clear the selection if it was already selected. */
 export function toggleMajor(name) {
-  setState({ selectedMajor: state.selectedMajor === name ? null : name });
+  setState({ selectedMajor: state.selectedMajor === name ? null : name, selectedCategory: null });
+}
+
+/** Click a broad category (field): select all of its majors, or clear if already selected. */
+export function toggleCategory(name) {
+  setState({ selectedCategory: state.selectedCategory === name ? null : name, selectedMajor: null });
+}
+
+export function clearSelection() {
+  setState({ selectedMajor: null, selectedCategory: null });
+}
+
+/** Is anything (a major or a field) selected? */
+export function hasSelection() {
+  return Boolean(state.selectedMajor || state.selectedCategory);
+}
+
+/**
+ * Should this major be highlighted? True if it's the selected major, or if it
+ * belongs to the selected field. Charts use this instead of checking the state themselves.
+ */
+export function isHighlighted(major) {
+  if (state.selectedMajor) return state.selectedMajor === major;
+  if (state.selectedCategory) return categoryOf(major) === state.selectedCategory;
+  return false;
 }
 
 // ---- Reading the data for the current filters ------------------------------
@@ -77,11 +102,15 @@ export function hiddenCosts(major) {
   return { ...c, total: c.books + c.tech + c.fees };
 }
 
-/** Graduate-weighted average hidden costs across all majors (for "All majors" in the Sankey). */
-export function averageHiddenCosts() {
+/**
+ * Graduate-weighted average hidden costs across several majors
+ * (all majors by default, or only one field's majors). Used by the Sankey.
+ */
+export function averageHiddenCosts(category = null) {
   const totals = { books: 0, tech: 0, fees: 0 };
   let n = 0;
-  state.data.majors.majors.forEach(({ name }) => {
+  state.data.majors.majors.forEach(({ name, category: field }) => {
+    if (category && field !== category) return;
     const s = majorStats(name);
     if (!s) return;
     const c = hiddenCosts(name);

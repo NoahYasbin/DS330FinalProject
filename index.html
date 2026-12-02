@@ -15,7 +15,7 @@
   <header class="site-header">
     <h1>Is College Worth It? <span>ROI by Major</span></h1>
     <p>Debt, earnings and the hidden costs of 19 majors, based on 30,000 graduates.
-       Click any major to highlight it in every chart. Press <kbd>Esc</kbd> to clear.</p>
+       Click any major or field to highlight it in every chart. Press <kbd>Esc</kbd> to clear.</p>
   </header>
 
   <!-- Sticky control bar: filters, search, hidden-cost toggle and sliders -->
@@ -38,7 +38,7 @@
           <option value="0">No internship</option>
         </select>
       </label>
-      <label class="search">Find a major
+      <label class="search">Find a major or field
         <input id="search" type="search" list="major-list" placeholder="e.g. Nursing" autocomplete="off">
         <datalist id="major-list"></datalist>
       </label>
@@ -71,7 +71,7 @@
       <section class="card" aria-labelledby="sunburst-title">
         <h2 id="sunburst-title">1. Which fields leave graduates with the most debt for their income?</h2>
         <p class="sub">Inner ring = field, outer ring = major. Size = number of graduates.
-          Color = median debt ÷ median annual earnings. Click a field to zoom in, then click the center to zoom out.</p>
+          Color = median debt ÷ median annual earnings. Click a field to select all its majors everywhere (and zoom in). Click the center to zoom out.</p>
         <div id="sunburst" class="chart"></div>
         <div id="sunburst-legend" class="legend"></div>
       </section>

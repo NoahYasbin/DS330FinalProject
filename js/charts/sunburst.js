@@ -2,13 +2,15 @@
 // sunburst.js: zoomable sunburst, broad category -> major.
 //   size  = number of graduates (under the current filters)
 //   color = median debt / median annual earnings (diverging around 1.0)
-// Click a category to zoom in. Click the center to zoom out. Click a major to select it.
+// Click a category to select it everywhere (and zoom in). Click the center to zoom out.
+// Click a major to select it.
 // Based on the classic D3 zoomable sunburst, extended so filter changes animate too.
 // ---------------------------------------------------------------------------
 
 import { RATIO_DOMAIN, GOLD } from "../config.js";
 import {
-  state, toggleMajor, majorStats, categoryStats, ratio,
+  state, toggleMajor, toggleCategory, clearSelection, isHighlighted, categoryOf,
+  majorStats, categoryStats, ratio,
   statsHtml, showTooltip, hideTooltip, makeKeyboardButton,
 } from "../state.js";
 
@@ -30,7 +32,7 @@ const arc = d3.arc()
   .innerRadius((d) => d.y0 * radius)
   .outerRadius((d) => Math.max(d.y0 * radius, d.y1 * radius - 1));
 
-let svg, pathGroup, labelGroup, centerLabel, centerHint;
+let svg, pathGroup, labelGroup, center, centerLabel, centerHint;
 let focusId = "root";             // which node we're zoomed into
 let current = new Map();          // id -> the arc's currently drawn angles/radii
 
@@ -43,7 +45,7 @@ export function init() {
   labelGroup = svg.append("g").attr("text-anchor", "middle");
 
   // The center circle zooms back out.
-  const center = svg.append("circle")
+  center = svg.append("circle")
     .attr("r", radius)
     .attr("fill", "#fff")
     .style("cursor", "pointer")
@@ -109,13 +111,33 @@ function zoomTo(id) {
 
 function zoomOut() {
   if (focusId === "root") return;
-  // Zoom out one level (from a category back to everything).
-  zoomTo("root");
+  // If the zoomed-in field is also the selection, clearing it zooms out too (see update).
+  if (state.selectedCategory === focusId) clearSelection();
+  else zoomTo("root");
 }
 
 function onArcClick(event, d) {
-  if (d.depth === 1) zoomTo(focusId === d.id ? "root" : d.id);
+  if (d.depth === 1) toggleCategory(d.data.name);   // zooming follows the selection in update()
   else toggleMajor(d.data.name);
+}
+
+/**
+ * Decide which node to zoom into after a selection change:
+ * - a field was selected (here or in another chart) -> zoom into it
+ * - the field selection was cleared                 -> zoom back out
+ * - a major outside the zoomed field was selected   -> zoom out so it's visible
+ */
+function updateFocus(s, changed) {
+  if (!changed.includes("selectedCategory") && !changed.includes("selectedMajor")) return;
+  if (s.selectedCategory) focusId = s.selectedCategory;
+  else if (s.selectedMajor) {
+    if (focusId !== "root" && focusId !== categoryOf(s.selectedMajor)) focusId = "root";
+  } else focusId = "root";
+}
+
+/** The arc that gets the gold outline: the selected major, or the selected field. */
+function isSelectedArc(d, s) {
+  return d.depth === 2 ? d.data.name === s.selectedMajor : d.data.name === s.selectedCategory;
 }
 
 function tooltipFor(d) {
@@ -127,6 +149,7 @@ export function update(s, changed) {
   // The sunburst doesn't use hidden costs or the sliders.
   if (changed.length && changed.every((k) => k === "hiddenOn" || k === "customCosts")) return;
 
+  updateFocus(s, changed);
   const root = buildRoot();
   const nodes = root.descendants().slice(1);
   const focus = root.descendants().find((d) => d.id === focusId) || root;
@@ -148,7 +171,7 @@ export function update(s, changed) {
         .on("mousemove", (event, d) => showTooltip(tooltipFor(d), event))
         .on("mouseleave", hideTooltip);
       makeKeyboardButton(p, {
-        label: (d) => d.depth === 1 ? `${d.data.name} field: zoom in` : `${d.data.name}: select`,
+        label: (d) => d.depth === 1 ? `${d.data.name} field: select all its majors` : `${d.data.name}: select`,
         onActivate: onArcClick,
         tooltipHtml: tooltipFor,
       });
@@ -157,18 +180,18 @@ export function update(s, changed) {
 
   paths
     .attr("fill", (d) => (d.stats ? ratioColor(ratio(d.stats)) : "#ddd"))
-    .attr("stroke", (d) => (d.depth === 2 && d.data.name === s.selectedMajor ? GOLD : "#fff"))
-    .attr("stroke-width", (d) => (d.depth === 2 && d.data.name === s.selectedMajor ? 4 : 1))
+    .attr("stroke", (d) => (isSelectedArc(d, s) ? GOLD : "#fff"))
+    .attr("stroke-width", (d) => (isSelectedArc(d, s) ? 4 : 1))
     .style("opacity", (d) => {
-      if (!s.selectedMajor) return 1;
-      if (d.depth === 2) return d.data.name === s.selectedMajor ? 1 : 0.35;
-      return d.children.some((c) => c.data.name === s.selectedMajor) ? 1 : 0.35;
+      if (!s.selectedMajor && !s.selectedCategory) return 1;
+      if (d.depth === 2) return isHighlighted(d.data.name) ? 1 : 0.35;
+      return d.children.some((c) => isHighlighted(c.data.name)) ? 1 : 0.35;
     })
     .attr("pointer-events", (d) => (arcVisible(d.target) ? "auto" : "none"))
     .attr("tabindex", (d) => (arcVisible(d.target) ? 0 : -1));
 
   // Bring the selected arc to the front so its gold outline isn't covered.
-  paths.filter((d) => d.data.name === s.selectedMajor).raise();
+  paths.filter((d) => isSelectedArc(d, s)).raise();
 
   paths.transition(t)
     .tween("data", (d) => {
@@ -190,7 +213,11 @@ export function update(s, changed) {
 
   // ---- Center text ----
   centerLabel.text(focus.depth === 0 ? "All fields" : fitLabel(focus.data.name));
-  centerHint.text(focus.depth === 0 ? "click a field to zoom" : "click to zoom out");
+  centerHint.text(focus.depth === 0 ? "click a field to select" : "click to zoom out");
+  // When the zoomed-in field is the selection, the center circle shows it in gold.
+  const centerSelected = focus.depth === 1 && s.selectedCategory === focus.data.name;
+  center.attr("fill", centerSelected ? "#FFF2D9" : "#fff")
+    .attr("stroke", centerSelected ? GOLD : "none").attr("stroke-width", 3);
 
   // Remember where everything ends up for the next transition.
   current = new Map(nodes.map((d) => [d.id, d.target]));

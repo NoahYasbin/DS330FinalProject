@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { SLIDERS, TIER_LABELS } from "./config.js";
-import { state, setState, defaultSliderValues } from "./state.js";
+import { state, setState, clearSelection, defaultSliderValues } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
@@ -22,34 +22,48 @@ export function initControls() {
     });
   }
 
-  // ---- Search box: pick a major from the list (or type part of a name + Enter) ----
+  // ---- Search box: pick a major or a field from the list (or type part of a name + Enter) ----
+  const { categories } = state.data.majors;
   majors.forEach((m) => $("major-list").append(new Option(m.name)));
-  const findMajor = (text) => {
-    const q = text.trim().toLowerCase();
+  categories.forEach((c) => $("major-list").append(new Option(`${c} (field)`)));
+
+  // Turn search text into a selection: {selectedMajor} or {selectedCategory}, or null.
+  const findSelection = (text, exactOnly) => {
+    const raw = text.trim().toLowerCase();
+    const wantsField = raw.endsWith("(field)");          // picked "Business (field)" from the list
+    const q = raw.replace(/\s*\(field\)$/, "");
     if (!q) return null;
-    return (majors.find((m) => m.name.toLowerCase() === q)
-         || majors.find((m) => m.name.toLowerCase().includes(q)) || {}).name || null;
+    const exact = (list) => list.find((n) => n.toLowerCase() === q);
+    const partial = (list) => list.find((n) => n.toLowerCase().includes(q));
+    const majorNames = majors.map((m) => m.name);
+    const cat = exact(categories) || (!exactOnly && partial(categories));
+    if (wantsField && cat) return { selectedMajor: null, selectedCategory: cat };
+    // Otherwise majors win over fields ("Business" is both a major and a field).
+    const major = exact(majorNames) || (!exactOnly && partial(majorNames));
+    if (major) return { selectedMajor: major, selectedCategory: null };
+    if (cat) return { selectedMajor: null, selectedCategory: cat };
+    return null;
   };
   // "input" fires when a datalist option is chosen; only select on an exact match there.
   $("search").addEventListener("input", (e) => {
-    const exact = majors.find((m) => m.name.toLowerCase() === e.target.value.trim().toLowerCase());
-    if (exact) setState({ selectedMajor: exact.name });
+    const sel = findSelection(e.target.value, true);
+    if (sel) setState(sel);
   });
   $("search").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
-      const match = findMajor(e.target.value);
-      if (match) {
-        setState({ selectedMajor: match });
-        e.target.value = match;
+      const sel = findSelection(e.target.value, false);
+      if (sel) {
+        setState(sel);
+        e.target.value = sel.selectedMajor || `${sel.selectedCategory} (field)`;
       }
     }
   });
 
-  $("clear-selection").addEventListener("click", () => setState({ selectedMajor: null }));
+  $("clear-selection").addEventListener("click", clearSelection);
 
   // Esc anywhere clears the selection.
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.selectedMajor) setState({ selectedMajor: null });
+    if (e.key === "Escape" && (state.selectedMajor || state.selectedCategory)) clearSelection();
   });
 
   // ---- Hidden-cost toggle ----
@@ -102,9 +116,10 @@ function setSliderInputs(values) {
 
 /** Keep the controls in sync with the state (e.g. when a chart click selects a major). */
 export function updateControls(s) {
-  $("selection-chip").hidden = !s.selectedMajor;
-  $("selection-name").textContent = s.selectedMajor || "";
-  if (!s.selectedMajor && document.activeElement !== $("search")) $("search").value = "";
+  const label = s.selectedMajor || (s.selectedCategory ? `${s.selectedCategory} (all majors)` : "");
+  $("selection-chip").hidden = !label;
+  $("selection-name").textContent = label;
+  if (!label && document.activeElement !== $("search")) $("search").value = "";
 
   document.body.classList.toggle("hidden-on", s.hiddenOn);
   document.querySelectorAll("#sliders input").forEach((el) => (el.disabled = !s.hiddenOn));

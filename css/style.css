@@ -159,6 +159,9 @@ body:not(.hidden-on) .hidden-note { display: none; }
 .gridline path { display: none; }
 .zero-line { stroke: var(--navy); stroke-width: 1px; stroke-dasharray: 4 3; }
 .band-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+.band-label:hover { text-decoration: underline; }
+.band-label.selected { fill: #B36F00; text-decoration: underline; text-decoration-color: var(--gold); }
+.panel h3 .cat:hover { text-decoration: underline; }
 
 /* Sunburst */
 #sunburst path { cursor: pointer; transition: opacity 0.25s; }
@@ -225,3 +228,6 @@ details > summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Focus on SVG text (beeswarm field labels): underline instead of a thick stroke */
+svg text.focusable:focus-visible { stroke: none; fill: #B36F00; text-decoration: underline; }

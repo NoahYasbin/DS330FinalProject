@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import {
-  state, majorStats, hiddenCosts, averageHiddenCosts, fmtMoney,
+  state, majorStats, categoryStats, hiddenCosts, averageHiddenCosts, fmtMoney,
   showTooltip, hideTooltip,
 } from "../state.js";
 
@@ -47,12 +47,20 @@ export function init() {
   nodeGroup = svg.append("g");
 }
 
-/** Average costs and debt for the selected major (or all majors) under the current filters. */
+/** Average costs and debt for the selected major, the selected field, or all majors (current filters). */
 function currentAmounts() {
-  const name = state.selectedMajor;
-  const stats = majorStats(name || "ALL");
+  let stats, hidden;
+  if (state.selectedMajor) {
+    stats = majorStats(state.selectedMajor);
+    hidden = hiddenCosts(state.selectedMajor);
+  } else if (state.selectedCategory) {
+    stats = categoryStats(state.selectedCategory);
+    hidden = averageHiddenCosts(state.selectedCategory);
+  } else {
+    stats = majorStats("ALL");
+    hidden = averageHiddenCosts();
+  }
   if (!stats) return null;
-  const hidden = name ? hiddenCosts(name) : averageHiddenCosts();
   const costs = { net: stats.meanNetCost, books: hidden.books, tech: hidden.tech, fees: hidden.fees };
   const total = COSTS.reduce((sum, k) => sum + costs[k], 0);
   const loanShare = Math.min(1, stats.meanDebt / total);
@@ -70,7 +78,8 @@ function buildGraph(a) {
 }
 
 export function update(s) {
-  d3.select("#sankey-subject").text(s.selectedMajor || "All majors");
+  d3.select("#sankey-subject").text(
+    s.selectedMajor || (s.selectedCategory ? `${s.selectedCategory} (all majors in the field)` : "All majors"));
   const a = currentAmounts();
   if (!a) {
     linkGroup.selectAll("*").remove();

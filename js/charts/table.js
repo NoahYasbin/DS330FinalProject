@@ -3,7 +3,7 @@
 // and screen-reader users (and anyone who wants exact values) a non-visual view.
 // ---------------------------------------------------------------------------
 
-import { state, toggleMajor, majorStats, hiddenCosts, filterKey, ratio, fmtMoney } from "../state.js";
+import { state, toggleMajor, isHighlighted, majorStats, hiddenCosts, filterKey, ratio, fmtMoney } from "../state.js";
 import { breakEvenYear } from "./breakeven.js";
 
 const COLUMNS = [
@@ -46,8 +46,8 @@ export function update(s) {
       .on("keydown", (event, d) => {
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleMajor(d.name); }
       }))
-    .classed("selected", (d) => d.name === s.selectedMajor)
-    .attr("aria-selected", (d) => d.name === s.selectedMajor)
+    .classed("selected", (d) => isHighlighted(d.name))
+    .attr("aria-selected", (d) => isHighlighted(d.name))
     .selectAll("td")
     .data((d) => d.cells)
     .join("td")

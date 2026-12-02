@@ -8,8 +8,9 @@
 
 import { TIER_COLORS, TIER_LABELS, GOLD, NAVY } from "../config.js";
 import {
-  state, toggleMajor, hiddenCosts, majorStats, fmtMoney, fmtShort,
-  statsHtml, showTooltip, hideTooltip,
+  state, toggleMajor, toggleCategory, isHighlighted, hasSelection,
+  hiddenCosts, majorStats, categoryStats, fmtMoney, fmtShort,
+  statsHtml, showTooltip, hideTooltip, makeKeyboardButton,
 } from "../state.js";
 
 const WIDTH = 760;
@@ -21,7 +22,7 @@ const R = 2.6;                   // dot radius
 // dots past the cap sit at the edge and their tooltip shows the real value.
 const X_MIN = -350000, X_MAX = 1500000;
 
-let svg, x, y, dotsGroup, grads, simulation;
+let svg, x, y, dotsGroup, bandLabels, grads, simulation;
 let layoutTimer = null;
 
 export function init() {
@@ -64,12 +65,22 @@ export function init() {
   svg.append("text").attr("x", x(0) + 4).attr("y", MARGIN.top - 12)
     .style("font-size", "11px").attr("fill", NAVY).text("break-even");
 
-  // Category labels and light separators.
+  // Category labels (click one to select that whole field) and light separators.
   const bands = svg.append("g");
-  bands.selectAll("text").data(categories).join("text")
-    .attr("class", "band-label")
+  const categoryTooltip = (c) => statsHtml(`${c} (field)`, categoryStats(c));
+  bandLabels = bands.selectAll("text").data(categories).join("text")
+    .attr("class", "band-label focusable")
     .attr("x", MARGIN.left - 10).attr("y", (c) => y(c) + y.bandwidth() / 2).attr("dy", "0.35em")
-    .attr("text-anchor", "end").text((c) => c);
+    .attr("text-anchor", "end").text((c) => c)
+    .style("cursor", "pointer")
+    .on("click", (event, c) => toggleCategory(c))
+    .on("mousemove", (event, c) => showTooltip(categoryTooltip(c), event))
+    .on("mouseleave", hideTooltip);
+  makeKeyboardButton(bandLabels, {
+    label: (c) => `${c} field: select all its majors`,
+    onActivate: (event, c) => toggleCategory(c),
+    tooltipHtml: categoryTooltip,
+  });
   bands.selectAll("line").data(categories.slice(1)).join("line")
     .attr("x1", 10).attr("x2", WIDTH - MARGIN.right)
     .attr("y1", (c) => y(c)).attr("y2", (c) => y(c)).attr("stroke", "#EEF0F4");
@@ -130,7 +141,6 @@ function tooltipFor(d) {
 
 /** Draw or move the dots. `animate` = slide them to their new spots. */
 function drawDots(animate = false) {
-  const sel = state.selectedMajor;
   const dots = dotsGroup.selectAll("circle")
     .data(grads)
     .join((enter) => enter.append("circle")
@@ -142,19 +152,25 @@ function drawDots(animate = false) {
       .on("mousemove", (event, d) => showTooltip(tooltipFor(d), event))
       .on("mouseleave", hideTooltip));
 
-  // Filtered-out dots fade. When a major is selected, its dots get a gold ring
-  // and everything else fades a little so they stand out.
+  // Filtered-out dots fade. When a major or field is selected, its dots get a
+  // gold ring and everything else fades a little so they stand out.
+  const anySelected = hasSelection();
   dots
     .attr("pointer-events", (d) => (matchesFilters(d) ? "auto" : "none"))
-    .attr("stroke", (d) => (d.major === sel ? GOLD : "#fff"))
-    .attr("stroke-width", (d) => (d.major === sel ? 1.6 : 0.4))
-    .attr("r", (d) => (d.major === sel ? R + 1 : R))
+    .attr("stroke", (d) => (isHighlighted(d.major) ? GOLD : "#fff"))
+    .attr("stroke-width", (d) => (isHighlighted(d.major) ? 1.6 : 0.4))
+    .attr("r", (d) => (isHighlighted(d.major) ? R + 1 : R))
     .style("opacity", (d) => {
       if (!matchesFilters(d)) return 0.07;
-      if (sel) return d.major === sel ? 1 : 0.25;
+      if (anySelected) return isHighlighted(d.major) ? 1 : 0.25;
       return 0.9;
     });
-  dots.filter((d) => d.major === sel).raise();
+  dots.filter((d) => isHighlighted(d.major)).raise();
+
+  // The selected field's label gets a gold underline-style marker.
+  bandLabels
+    .classed("selected", (c) => c === state.selectedCategory)
+    .attr("aria-pressed", (c) => c === state.selectedCategory);
 
   (animate ? dots.transition().duration(750) : dots)
     .attr("cx", (d) => d.x).attr("cy", (d) => d.y);

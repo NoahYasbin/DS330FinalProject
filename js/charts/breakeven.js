@@ -13,7 +13,8 @@
 
 import { NAVY } from "../config.js";
 import {
-  state, toggleMajor, hiddenCosts, majorStats, filterKey, fmtMoney, fmtShort,
+  state, toggleMajor, toggleCategory, isHighlighted, hasSelection,
+  hiddenCosts, majorStats, filterKey, fmtMoney, fmtShort,
   statsHtml, showTooltip, hideTooltip,
 } from "../state.js";
 
@@ -54,7 +55,10 @@ export function init() {
 
     const h3 = div.append("h3");
     h3.append("span").text(m.name);
-    h3.append("span").attr("class", "cat").text(m.category);
+    // Clicking the small field name selects the whole field instead of the major.
+    h3.append("span").attr("class", "cat").attr("title", `Select all ${m.category} majors`)
+      .text(m.category)
+      .on("click", (event) => { event.stopPropagation(); toggleCategory(m.category); });
     const label = div.append("p").attr("class", "be-label");
 
     const svg = div.append("svg").attr("viewBox", [0, 0, W, H]).attr("aria-hidden", true);
@@ -121,9 +125,9 @@ export function update(s) {
 
   panels.forEach((p) => {
     const c = adjustedCurve(p.name);
-    p.div.classed("selected", s.selectedMajor === p.name)
-         .classed("dimmed", !!s.selectedMajor && s.selectedMajor !== p.name);
-    p.div.attr("aria-pressed", s.selectedMajor === p.name);
+    const lit = isHighlighted(p.name);   // the selected major, or a major in the selected field
+    p.div.classed("selected", lit).classed("dimmed", hasSelection() && !lit);
+    p.div.attr("aria-pressed", lit);
 
     p.yAxis.transition(t).call(d3.axisLeft(y).ticks(4).tickSize(3).tickFormat(fmtShort));
     p.zero.transition(t).attr("y1", y(0)).attr("y2", y(0));
