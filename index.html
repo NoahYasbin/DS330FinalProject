@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Is College Worth It? ROI by Major</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- D3 v7 and the d3-sankey plugin (adds d3.sankey). No build step needed. -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#charts">Skip to charts</a>
+
+  <header class="site-header">
+    <h1>Is College Worth It? <span>ROI by Major</span></h1>
+    <p>Debt, earnings and the hidden costs of 19 majors, based on 30,000 graduates.
+       Click any major or field to highlight it in every chart. Press <kbd>Esc</kbd> to clear.</p>
+  </header>
+
+  <section class="takeaways" aria-labelledby="takeaways-title">
+    <h2 id="takeaways-title">Key takeaways <span>all graduates, default hidden costs</span></h2>
+    <div id="takeaway-cards" class="takeaway-cards"></div>
+  </section>
+
+  <!-- Sticky control bar: filters, search, hidden-cost toggle and sliders -->
+  <section class="controls" aria-label="Filters and settings">
+    <div class="control-row">
+      <label>Institution tier
+        <select id="filter-tier">
+          <option value="all">All tiers</option>
+        </select>
+      </label>
+      <label>Region
+        <select id="filter-region">
+          <option value="all">All regions</option>
+        </select>
+      </label>
+      <label>Internship
+        <select id="filter-internship">
+          <option value="all">Either</option>
+          <option value="1">Had internship</option>
+          <option value="0">No internship</option>
+        </select>
+      </label>
+      <label class="search">Find a major or field
+        <input id="search" type="search" list="major-list" placeholder="e.g. Nursing" autocomplete="off">
+        <datalist id="major-list"></datalist>
+      </label>
+      <div class="selection-chip" id="selection-chip" hidden>
+        <span id="selection-name"></span>
+        <button type="button" id="clear-selection" aria-label="Clear selection">×</button>
+      </div>
+      <button type="button" id="copy-link" class="copy-link">Copy link to this view</button>
+      <span id="copy-status" class="cost-mode" aria-live="polite"></span>
+    </div>
+
+    <div class="control-row">
+      <label class="switch">
+        <input type="checkbox" id="toggle-hidden" checked>
+        <span class="switch-track" aria-hidden="true"></span>
+        Include hidden costs (books, tech, fees)
+      </label>
+      <details class="your-costs" id="your-costs">
+        <summary>Your costs</summary>
+        <div class="costs-panel">
+          <p class="hint">Enter your own 4-year totals. They replace the per-major defaults for every major.</p>
+          <div id="sliders"></div>
+          <button type="button" id="reset-costs">Reset to dataset values</button>
+        </div>
+      </details>
+      <!-- Your own net price, to compare your situation with each major's typical graduate -->
+      <div class="net-price">
+        <label for="net-price">Your cost of college <span>(4-year net price after aid)</span></label>
+        <div class="net-price-row">
+          <span class="prefix" aria-hidden="true">$</span>
+          <input type="number" id="net-price" min="0" step="500" inputmode="numeric"
+                 aria-describedby="net-price-base">
+          <button type="button" id="reset-net-price" hidden>Reset</button>
+        </div>
+        <small id="net-price-base" aria-live="polite"></small>
+      </div>
+      <span class="cost-mode" id="cost-mode" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <main id="charts">
+    <div class="grid-two">
+      <section class="card" aria-labelledby="sunburst-title">
+        <h2 id="sunburst-title">1. Which fields leave graduates with the most debt for their income?</h2>
+        <p class="sub">Inner ring = field, outer ring = major. Size = number of graduates.
+          Color = median debt ÷ median annual earnings. Click a field to select all its majors everywhere (and zoom in). Click the center to zoom out.</p>
+        <div id="sunburst" class="chart"></div>
+        <div id="sunburst-legend" class="legend"></div>
+      </section>
+
+      <section class="card" aria-labelledby="beeswarm-title">
+        <h2 id="beeswarm-title">2. Net ROI for individual graduates</h2>
+        <p class="sub">Each dot is one graduate (250 sampled per field). Net ROI = extra 10-year earnings
+          over a high-school graduate minus net price<span class="price-note"> (your net price for every dot)</span><span class="hidden-note"> minus hidden costs</span>.
+          Dots that don't match the filters are faded.</p>
+        <div id="beeswarm-legend" class="legend"></div>
+        <div id="beeswarm" class="chart"></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="breakeven-title">
+      <h2 id="breakeven-title">3. When does each degree pay for itself?</h2>
+      <p class="sub">Median cumulative position after graduation: starts at −(what you paid out of pocket),
+        then each year adds the earnings gain over a high-school graduate and subtracts loan payments.
+        <span class="swatch-dot"></span> marks the break-even point.
+        <span class="hidden-note">Dashed line = without hidden costs.</span></p>
+      <label class="inline-toggle">
+        <input type="checkbox" id="toggle-independent-y">
+        Give each panel its own y-axis (easier to see small majors, harder to compare)
+      </label>
+      <div id="breakeven" class="small-multiples"></div>
+    </section>
+
+    <section class="card" aria-labelledby="sankey-title">
+      <h2 id="sankey-title">4. Where the money comes from: <span id="sankey-subject">All majors</span></h2>
+      <p class="sub">Average 4-year costs per graduate (left) and how they're paid (right).
+        Loans cover each cost in the same share as debt ÷ total cost (the data doesn't say which costs loans paid for).</p>
+      <div id="sankey" class="chart"></div>
+    </section>
+
+    <section class="card" aria-labelledby="table-title">
+      <details>
+        <summary><h2 id="table-title">Data table (current filters)</h2></summary>
+        <div class="table-wrap"><table id="data-table"></table></div>
+      </details>
+    </section>
+
+    <section class="card notes" aria-labelledby="notes-title">
+      <h2 id="notes-title">Method & known limitations</h2>
+      <ul>
+        <li><strong>Hidden costs are a placeholder.</strong> The dataset uses a flat $5,000 per graduate
+          for every major (4 × ~$1,250/yr for books & supplies). Real per-major costs (laptops, studio fees,
+          licensing exams) will go in <code>js/config.js</code>. Until then, use the sliders to try your own numbers.</li>
+        <li><strong>Earnings only cover 10 years after graduation.</strong> Majors with slow early growth
+          may break even later than the window shows. Earnings are spread evenly across the 10 years
+          because the data only gives a 10-year total.</li>
+        <li><strong>"Your cost of college"</strong> replaces the net price for every major. It changes
+          only what is paid out of pocket: loans stay at the major's typical amount, and out of pocket
+          never goes below $0. The break-even curves and table shift the typical graduate's numbers by the
+          difference from the major's median net price. The beeswarm swaps your price in for each graduate's.</li>
+        <li><strong>Debt medians use borrowers only.</strong> 38% of graduates owe $0. Including them
+          would pull the median toward zero and hide the repayment burden.</li>
+        <li><strong>Break-even includes loan interest</strong> (standard 10-year plan at 6.53%), and
+          the dataset's net ROI does not. That's why a major can show a positive median net ROI and
+          still not break even within 10 years. The panels flag these cases.</li>
+        <li><strong>"On pace for year X"</strong> notes extend the year-10 trend in a straight line.
+          They are a projection beyond the data, not a measurement.</li>
+        <li><strong>Filters with few graduates</strong> (e.g. Ivy/elite + West + internship) can leave
+          only a handful of people per major. Tooltips warn when n &lt; 30.</li>
+        <li>The Sankey uses averages (so the flows add up). The other charts use medians.</li>
+      </ul>
+      <p class="source">Data: Kaggle <em>sergionefedov/college-major-roi</em>, cleaned in
+        <code>college_major_roi_eda.ipynb</code>. Built with D3 v7.</p>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

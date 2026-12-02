@@ -1,0 +1,18 @@
+# Runs the data tests and the headless-browser check on every push and pull request.
+# Same commands as running them locally (see README "Checking that everything works").
+name: Site checks
+
+on: [push, pull_request]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Data and file tests
+        run: python -m unittest discover tests -v
+      - name: Browser check (headless Chrome, preinstalled on GitHub's Ubuntu runners)
+        run: python tests/browser_check.py
